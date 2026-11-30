@@ -31,12 +31,21 @@ _bx()
         return
     fi
 
-    local command=COMP_WORDS[1]
+    local command="${COMP_WORDS[1]}"
     local options="--config --help -c -h"
+    # Generate per-command options here
+.for command by symbol as _command where !is_xml_true(_command.obsolete)
+.   define long_names = ""
+.   define short_names = ""
+.   for _command.option as _option by (_option.shortcut ? first_char(_option.name))
+.       long_names += if_else(long_names = "", "", " ") + "--" + _option.name
+.       short_names += " -" + (_option.shortcut ? first_char(_option.name))
+.   endfor _option
+    local $(_command.symbol:c)_opt="$(long_names)$(short_names)"
+.endfor _command
 
-    # TODO: Generate per-command options here
-
-    COMPREPLY=( `compgen -W "$options" -- $current` )
+    local command_opt="${command//-/_}_opt"
+    COMPREPLY=( `compgen -W "$options ${!command_opt}" -- $current` )
 }
 complete -F _bx bx
 .endtemplate

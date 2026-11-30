@@ -81,6 +81,15 @@
     <ClCompile Include="..\..\..\..\test\commands\base58check-encode.cpp" />
     <ClCompile Include="..\..\..\..\test\commands\base64-decode.cpp" />
     <ClCompile Include="..\..\..\..\test\commands\base64-encode.cpp" />
+    <ClCompile Include="..\..\..\..\test\commands\bip85-base64.cpp" />
+    <ClCompile Include="..\..\..\..\test\commands\bip85-base85.cpp" />
+    <ClCompile Include="..\..\..\..\test\commands\bip85-dice.cpp" />
+    <ClCompile Include="..\..\..\..\test\commands\bip85-entropy.cpp" />
+    <ClCompile Include="..\..\..\..\test\commands\bip85-hex.cpp" />
+    <ClCompile Include="..\..\..\..\test\commands\bip85-mnemonic.cpp" />
+    <ClCompile Include="..\..\..\..\test\commands\bip85-nostr.cpp" />
+    <ClCompile Include="..\..\..\..\test\commands\bip85-wif.cpp" />
+    <ClCompile Include="..\..\..\..\test\commands\bip85-xprv.cpp" />
     <ClCompile Include="..\..\..\..\test\commands\bitcoin160.cpp" />
     <ClCompile Include="..\..\..\..\test\commands\bitcoin256.cpp" />
     <ClCompile Include="..\..\..\..\test\commands\btc-to-satoshi.cpp" />

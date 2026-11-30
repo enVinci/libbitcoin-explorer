@@ -47,6 +47,15 @@ void broadcast(const function<void(shared_ptr<command>)> func)
     func(make_shared<base58check_encode>());
     func(make_shared<base64_decode>());
     func(make_shared<base64_encode>());
+    func(make_shared<bip85_base64>());
+    func(make_shared<bip85_base85>());
+    func(make_shared<bip85_dice>());
+    func(make_shared<bip85_entropy>());
+    func(make_shared<bip85_hex>());
+    func(make_shared<bip85_mnemonic>());
+    func(make_shared<bip85_nostr>());
+    func(make_shared<bip85_wif>());
+    func(make_shared<bip85_xprv>());
     func(make_shared<bitcoin160>());
     func(make_shared<bitcoin256>());
     func(make_shared<btc_to_satoshi>());
@@ -155,6 +164,24 @@ shared_ptr<command> find(const string& symbol)
         return make_shared<base64_decode>();
     if (symbol == base64_encode::symbol())
         return make_shared<base64_encode>();
+    if (symbol == bip85_base64::symbol())
+        return make_shared<bip85_base64>();
+    if (symbol == bip85_base85::symbol())
+        return make_shared<bip85_base85>();
+    if (symbol == bip85_dice::symbol())
+        return make_shared<bip85_dice>();
+    if (symbol == bip85_entropy::symbol())
+        return make_shared<bip85_entropy>();
+    if (symbol == bip85_hex::symbol())
+        return make_shared<bip85_hex>();
+    if (symbol == bip85_mnemonic::symbol())
+        return make_shared<bip85_mnemonic>();
+    if (symbol == bip85_nostr::symbol())
+        return make_shared<bip85_nostr>();
+    if (symbol == bip85_wif::symbol())
+        return make_shared<bip85_wif>();
+    if (symbol == bip85_xprv::symbol())
+        return make_shared<bip85_xprv>();
     if (symbol == bitcoin160::symbol())
         return make_shared<bitcoin160>();
     if (symbol == bitcoin256::symbol())

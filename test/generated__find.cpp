@@ -83,6 +83,51 @@ BOOST_AUTO_TEST_CASE(generated__find__base64_encode__returns_object)
     BOOST_REQUIRE(find("base64-encode") != nullptr);
 }
 
+BOOST_AUTO_TEST_CASE(generated__find__bip85_base64__returns_object)
+{
+    BOOST_REQUIRE(find("bip85-base64") != nullptr);
+}
+
+BOOST_AUTO_TEST_CASE(generated__find__bip85_base85__returns_object)
+{
+    BOOST_REQUIRE(find("bip85-base85") != nullptr);
+}
+
+BOOST_AUTO_TEST_CASE(generated__find__bip85_dice__returns_object)
+{
+    BOOST_REQUIRE(find("bip85-dice") != nullptr);
+}
+
+BOOST_AUTO_TEST_CASE(generated__find__bip85_entropy__returns_object)
+{
+    BOOST_REQUIRE(find("bip85-entropy") != nullptr);
+}
+
+BOOST_AUTO_TEST_CASE(generated__find__bip85_hex__returns_object)
+{
+    BOOST_REQUIRE(find("bip85-hex") != nullptr);
+}
+
+BOOST_AUTO_TEST_CASE(generated__find__bip85_mnemonic__returns_object)
+{
+    BOOST_REQUIRE(find("bip85-mnemonic") != nullptr);
+}
+
+BOOST_AUTO_TEST_CASE(generated__find__bip85_nostr__returns_object)
+{
+    BOOST_REQUIRE(find("bip85-nostr") != nullptr);
+}
+
+BOOST_AUTO_TEST_CASE(generated__find__bip85_wif__returns_object)
+{
+    BOOST_REQUIRE(find("bip85-wif") != nullptr);
+}
+
+BOOST_AUTO_TEST_CASE(generated__find__bip85_xprv__returns_object)
+{
+    BOOST_REQUIRE(find("bip85-xprv") != nullptr);
+}
+
 BOOST_AUTO_TEST_CASE(generated__find__bitcoin160__returns_object)
 {
     BOOST_REQUIRE(find("bitcoin160") != nullptr);

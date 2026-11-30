@@ -53,6 +53,15 @@ src_libbitcoin_explorer_la_SOURCES = \
     src/commands/base58check-encode.cpp \
     src/commands/base64-decode.cpp \
     src/commands/base64-encode.cpp \
+    src/commands/bip85-base64.cpp \
+    src/commands/bip85-base85.cpp \
+    src/commands/bip85-dice.cpp \
+    src/commands/bip85-entropy.cpp \
+    src/commands/bip85-hex.cpp \
+    src/commands/bip85-mnemonic.cpp \
+    src/commands/bip85-nostr.cpp \
+    src/commands/bip85-wif.cpp \
+    src/commands/bip85-xprv.cpp \
     src/commands/bitcoin160.cpp \
     src/commands/bitcoin256.cpp \
     src/commands/btc-to-satoshi.cpp \
@@ -196,6 +205,15 @@ test_libbitcoin_explorer_test_SOURCES = \
     test/commands/base58check-encode.cpp \
     test/commands/base64-decode.cpp \
     test/commands/base64-encode.cpp \
+    test/commands/bip85-base64.cpp \
+    test/commands/bip85-base85.cpp \
+    test/commands/bip85-dice.cpp \
+    test/commands/bip85-entropy.cpp \
+    test/commands/bip85-hex.cpp \
+    test/commands/bip85-mnemonic.cpp \
+    test/commands/bip85-nostr.cpp \
+    test/commands/bip85-wif.cpp \
+    test/commands/bip85-xprv.cpp \
     test/commands/bitcoin160.cpp \
     test/commands/bitcoin256.cpp \
     test/commands/btc-to-satoshi.cpp \
@@ -315,6 +333,15 @@ include_bitcoin_explorer_commands_HEADERS = \
     include/bitcoin/explorer/commands/base58check-encode.hpp \
     include/bitcoin/explorer/commands/base64-decode.hpp \
     include/bitcoin/explorer/commands/base64-encode.hpp \
+    include/bitcoin/explorer/commands/bip85-base64.hpp \
+    include/bitcoin/explorer/commands/bip85-base85.hpp \
+    include/bitcoin/explorer/commands/bip85-dice.hpp \
+    include/bitcoin/explorer/commands/bip85-entropy.hpp \
+    include/bitcoin/explorer/commands/bip85-hex.hpp \
+    include/bitcoin/explorer/commands/bip85-mnemonic.hpp \
+    include/bitcoin/explorer/commands/bip85-nostr.hpp \
+    include/bitcoin/explorer/commands/bip85-wif.hpp \
+    include/bitcoin/explorer/commands/bip85-xprv.hpp \
     include/bitcoin/explorer/commands/bitcoin160.hpp \
     include/bitcoin/explorer/commands/bitcoin256.hpp \
     include/bitcoin/explorer/commands/btc-to-satoshi.hpp \

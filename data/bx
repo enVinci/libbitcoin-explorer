@@ -18,6 +18,15 @@ _bx()
         base58check-encode
         base64-decode
         base64-encode
+        bip85-base64
+        bip85-base85
+        bip85-dice
+        bip85-entropy
+        bip85-hex
+        bip85-mnemonic
+        bip85-nostr
+        bip85-wif
+        bip85-xprv
         bitcoin160
         bitcoin256
         btc-to-satoshi
@@ -107,7 +116,7 @@ _bx()
     # Generate per-command options here
     local address_decode_opt="--format -f"
     local address_embed_opt="--version -v"
-    local address_encode_opt=""
+    local address_encode_opt="--version -v"
     local base16_decode_opt=""
     local base16_encode_opt=""
     local base58_decode_opt=""
@@ -116,6 +125,15 @@ _bx()
     local base58check_encode_opt="--version -v"
     local base64_decode_opt=""
     local base64_encode_opt=""
+    local bip85_base64_opt="--index --length -i -l"
+    local bip85_base85_opt="--index --length -i -l"
+    local bip85_dice_opt="--index --rolls --sides -i -r -s"
+    local bip85_entropy_opt=""
+    local bip85_hex_opt="--bytes --index -b -i"
+    local bip85_mnemonic_opt="--index --language --words -i -l -w"
+    local bip85_nostr_opt="--index --identity -i -y"
+    local bip85_wif_opt="--index --version -i -v"
+    local bip85_xprv_opt="--index -i"
     local bitcoin160_opt=""
     local bitcoin256_opt=""
     local btc_to_satoshi_opt=""

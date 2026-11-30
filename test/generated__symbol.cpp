@@ -83,6 +83,51 @@ BOOST_AUTO_TEST_CASE(generated__symbol__base64_encode__returns_expected_value)
     BOOST_REQUIRE_EQUAL(base64_encode::symbol(), "base64-encode");
 }
 
+BOOST_AUTO_TEST_CASE(generated__symbol__bip85_base64__returns_expected_value)
+{
+    BOOST_REQUIRE_EQUAL(bip85_base64::symbol(), "bip85-base64");
+}
+
+BOOST_AUTO_TEST_CASE(generated__symbol__bip85_base85__returns_expected_value)
+{
+    BOOST_REQUIRE_EQUAL(bip85_base85::symbol(), "bip85-base85");
+}
+
+BOOST_AUTO_TEST_CASE(generated__symbol__bip85_dice__returns_expected_value)
+{
+    BOOST_REQUIRE_EQUAL(bip85_dice::symbol(), "bip85-dice");
+}
+
+BOOST_AUTO_TEST_CASE(generated__symbol__bip85_entropy__returns_expected_value)
+{
+    BOOST_REQUIRE_EQUAL(bip85_entropy::symbol(), "bip85-entropy");
+}
+
+BOOST_AUTO_TEST_CASE(generated__symbol__bip85_hex__returns_expected_value)
+{
+    BOOST_REQUIRE_EQUAL(bip85_hex::symbol(), "bip85-hex");
+}
+
+BOOST_AUTO_TEST_CASE(generated__symbol__bip85_mnemonic__returns_expected_value)
+{
+    BOOST_REQUIRE_EQUAL(bip85_mnemonic::symbol(), "bip85-mnemonic");
+}
+
+BOOST_AUTO_TEST_CASE(generated__symbol__bip85_nostr__returns_expected_value)
+{
+    BOOST_REQUIRE_EQUAL(bip85_nostr::symbol(), "bip85-nostr");
+}
+
+BOOST_AUTO_TEST_CASE(generated__symbol__bip85_wif__returns_expected_value)
+{
+    BOOST_REQUIRE_EQUAL(bip85_wif::symbol(), "bip85-wif");
+}
+
+BOOST_AUTO_TEST_CASE(generated__symbol__bip85_xprv__returns_expected_value)
+{
+    BOOST_REQUIRE_EQUAL(bip85_xprv::symbol(), "bip85-xprv");
+}
+
 BOOST_AUTO_TEST_CASE(generated__symbol__bitcoin160__returns_expected_value)
 {
     BOOST_REQUIRE_EQUAL(bitcoin160::symbol(), "bitcoin160");

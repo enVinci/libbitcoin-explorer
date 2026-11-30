@@ -133,6 +133,85 @@
     <argument name="DATA" stdin="true" type="raw" description="The binary data to encode as Base64. This can be text or any other data. If not specified the data is read from STDIN." />
   </command>
 
+  <command symbol="bip85-base64" output="string" category="WALLET" description="Derive a deterministic Base64 password (BIP85 application 707764) from a HD (BIP32) private key.">
+    <option name="length" type="size_t" default="21" description="The password length in characters, from 20 to 86, defaults to 21." />
+    <option name="index" type="uint32_t" description="The BIP85 index, defaults to 0." />
+    <argument name="HD_PRIVATE_KEY" stdin="true" type="hd_private" description="The HD root private key. If not specified the key is read from STDIN." />
+    <define name="BX_BIP85_BASE64_INVALID_LENGTH" value="The length must be from 20 to 86 characters." />
+    <define name="BX_BIP85_BASE64_INVALID_INDEX" value="The index must be less than 2147483648." />
+    <define name="BX_BIP85_BASE64_INVALID_KEY" value="The key is not an xprv or tprv private key, or the derivation produced an invalid key." />
+  </command>
+
+  <command symbol="bip85-base85" output="string" category="WALLET" description="Derive a deterministic Base85 password (BIP85 application 707785) from a HD (BIP32) private key.">
+    <option name="length" type="size_t" default="12" description="The password length in characters, from 10 to 80, defaults to 12." />
+    <option name="index" type="uint32_t" description="The BIP85 index, defaults to 0." />
+    <argument name="HD_PRIVATE_KEY" stdin="true" type="hd_private" description="The HD root private key. If not specified the key is read from STDIN." />
+    <define name="BX_BIP85_BASE85_INVALID_LENGTH" value="The length must be from 10 to 80 characters." />
+    <define name="BX_BIP85_BASE85_INVALID_INDEX" value="The index must be less than 2147483648." />
+    <define name="BX_BIP85_BASE85_INVALID_KEY" value="The key is not an xprv or tprv private key, or the derivation produced an invalid key." />
+  </command>
+
+  <command symbol="bip85-dice" output="string" category="WALLET" description="Derive deterministic dice rolls (BIP85 application 89101) from a HD (BIP32) private key. Rolls are zero-indexed and comma separated.">
+    <option name="sides" type="uint32_t" default="6" description="The number of sides of the die, from 2 to 2147483647, defaults to 6." />
+    <option name="rolls" type="uint32_t" default="10" description="The number of rolls, from 1 to 2147483647, defaults to 10." />
+    <option name="index" type="uint32_t" description="The BIP85 index, defaults to 0." />
+    <argument name="HD_PRIVATE_KEY" stdin="true" type="hd_private" description="The HD root private key. If not specified the key is read from STDIN." />
+    <define name="BX_BIP85_DICE_INVALID_SIDES" value="The number of sides must be from 2 to 2147483647." />
+    <define name="BX_BIP85_DICE_INVALID_ROLLS" value="The number of rolls must be from 1 to 2147483647." />
+    <define name="BX_BIP85_DICE_INVALID_INDEX" value="The index must be less than 2147483648." />
+    <define name="BX_BIP85_DICE_INVALID_KEY" value="The key is not an xprv or tprv private key, or the derivation produced an invalid key." />
+  </command>
+
+  <command symbol="bip85-entropy" output="base16" category="WALLET" description="Derive the 64 bytes of deterministic entropy (BIP85) of a path from a HD (BIP32) private key.">
+    <argument name="PATH" required="true" type="string" description="The BIP85 derivation path of hardened elements, such as 0'/0' or m/83696968'/0'/0'. The m/83696968' prefix is implied if not specified." />
+    <argument name="HD_PRIVATE_KEY" stdin="true" type="hd_private" description="The HD root private key. If not specified the key is read from STDIN." />
+    <define name="BX_BIP85_ENTROPY_INVALID_PATH" value="The path must consist of hardened elements less than 2147483648, such as 0'/0' or m/83696968'/0'/0'." />
+    <define name="BX_BIP85_ENTROPY_INVALID_KEY" value="The key is not an xprv or tprv private key, or the derivation produced an invalid key." />
+  </command>
+
+  <command symbol="bip85-hex" output="base16" category="WALLET" description="Derive deterministic Base16 entropy (BIP85 application 128169) from a HD (BIP32) private key.">
+    <option name="bytes" type="size_t" default="64" description="The number of bytes, from 16 to 64, defaults to 64." />
+    <option name="index" type="uint32_t" description="The BIP85 index, defaults to 0." />
+    <argument name="HD_PRIVATE_KEY" stdin="true" type="hd_private" description="The HD root private key. If not specified the key is read from STDIN." />
+    <define name="BX_BIP85_HEX_INVALID_BYTES" value="The number of bytes must be from 16 to 64." />
+    <define name="BX_BIP85_HEX_INVALID_INDEX" value="The index must be less than 2147483648." />
+    <define name="BX_BIP85_HEX_INVALID_KEY" value="The key is not an xprv or tprv private key, or the derivation produced an invalid key." />
+  </command>
+
+  <command symbol="bip85-mnemonic" output="string" category="WALLET" description="Derive a deterministic mnemonic seed (BIP85 application 39) from a HD (BIP32) private key.">
+    <option name="language" type="language" description="The language identifier of the mnemonic dictionary. Options are 'en', 'es', 'fr', 'it', 'cs', 'pt', 'ja', 'ko', 'zh_Hans', and 'zh_Hant', defaults to 'en'." />
+    <option name="words" type="size_t" default="12" description="The number of words, one of 12, 15, 18, 21 or 24, defaults to 12." />
+    <option name="index" type="uint32_t" description="The BIP85 index, defaults to 0." />
+    <argument name="HD_PRIVATE_KEY" stdin="true" type="hd_private" description="The HD root private key. If not specified the key is read from STDIN." />
+    <define name="BX_BIP85_MNEMONIC_INVALID_WORDS" value="The number of words must be 12, 15, 18, 21 or 24." />
+    <define name="BX_BIP85_MNEMONIC_INVALID_INDEX" value="The index must be less than 2147483648." />
+    <define name="BX_BIP85_MNEMONIC_INVALID_KEY" value="The key is not an xprv or tprv private key, or the derivation produced an invalid key." />
+  </command>
+
+  <command symbol="bip85-nostr" output="string" category="WALLET" description="Derive a deterministic Nostr private key (BIP85 application 128002) from a HD (BIP32) private key. The key is encoded as a NIP-19 nsec.">
+    <option name="identity" shortcut="y" type="uint32_t" default="1" description="The identity index, at least 1, defaults to 1." />
+    <option name="index" type="uint32_t" default="1" description="The account index, at least 1, defaults to 1." />
+    <argument name="HD_PRIVATE_KEY" stdin="true" type="hd_private" description="The HD root private key. If not specified the key is read from STDIN." />
+    <define name="BX_BIP85_NOSTR_INVALID_IDENTITY" value="The identity must be from 1 to 2147483647." />
+    <define name="BX_BIP85_NOSTR_INVALID_INDEX" value="The index must be from 1 to 2147483647." />
+    <define name="BX_BIP85_NOSTR_INVALID_KEY" value="The key is not an xprv or tprv private key, or the derivation produced an invalid key." />
+  </command>
+
+  <command symbol="bip85-wif" output="wif" category="WALLET" description="Derive a deterministic WIF private key (BIP85 application 2) from a HD (BIP32) private key. The result associates with the compressed public key format.">
+    <option name="index" type="uint32_t" description="The BIP85 index, defaults to 0." />
+    <option name="version" type="byte" configuration="wallet.wif_version" default="128" description="The desired WIF version, defaults to 128." />
+    <argument name="HD_PRIVATE_KEY" stdin="true" type="hd_private" description="The HD root private key. If not specified the key is read from STDIN." />
+    <define name="BX_BIP85_WIF_INVALID_INDEX" value="The index must be less than 2147483648." />
+    <define name="BX_BIP85_WIF_INVALID_KEY" value="The key is not an xprv or tprv private key, or the derivation produced an invalid key." />
+  </command>
+
+  <command symbol="bip85-xprv" output="hd_private" category="WALLET" description="Derive a deterministic HD (BIP32) root private key (BIP85 application 32) from a HD (BIP32) private key. The result is tprv if the key is tprv.">
+    <option name="index" type="uint32_t" description="The BIP85 index, defaults to 0." />
+    <argument name="HD_PRIVATE_KEY" stdin="true" type="hd_private" description="The HD root private key. If not specified the key is read from STDIN." />
+    <define name="BX_BIP85_XPRV_INVALID_INDEX" value="The index must be less than 2147483648." />
+    <define name="BX_BIP85_XPRV_INVALID_KEY" value="The key is not an xprv or tprv private key, or the derivation produced an invalid key." />
+  </command>
+
   <command symbol="bitcoin160" output="base16" category="HASH" description="Perform a RIPEMD160 hash of a SHA256 hash of Base16 data.">
     <argument name="BASE16" stdin="true" type="base16" description="The Base16 data to hash. If not specified the data is read from STDIN."/>
   </command>

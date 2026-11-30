@@ -34,6 +34,15 @@
 #include <bitcoin/explorer/commands/base58check-encode.hpp>
 #include <bitcoin/explorer/commands/base64-decode.hpp>
 #include <bitcoin/explorer/commands/base64-encode.hpp>
+#include <bitcoin/explorer/commands/bip85-base64.hpp>
+#include <bitcoin/explorer/commands/bip85-base85.hpp>
+#include <bitcoin/explorer/commands/bip85-dice.hpp>
+#include <bitcoin/explorer/commands/bip85-entropy.hpp>
+#include <bitcoin/explorer/commands/bip85-hex.hpp>
+#include <bitcoin/explorer/commands/bip85-mnemonic.hpp>
+#include <bitcoin/explorer/commands/bip85-nostr.hpp>
+#include <bitcoin/explorer/commands/bip85-wif.hpp>
+#include <bitcoin/explorer/commands/bip85-xprv.hpp>
 #include <bitcoin/explorer/commands/bitcoin160.hpp>
 #include <bitcoin/explorer/commands/bitcoin256.hpp>
 #include <bitcoin/explorer/commands/btc-to-satoshi.hpp>
