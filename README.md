@@ -47,7 +47,10 @@ Detailed instructions are provided below.
   * [Debian/Ubuntu](#debianubuntu)
   * [Macintosh](#macintosh)
   * [Install Script Execution](#install-script-execution)
+    * [Building with All Features](#building-with-all-features)
+    * [Building Local Changes on Linux](#building-local-changes-on-linux)
   * [Windows](#windows)
+  * [Self-Contained Builds and Cross-Compilation](#self-contained-builds-and-cross-compilation)
 
 ### Debian/Ubuntu
 
@@ -212,6 +215,67 @@ The installer can download and install any or all of these dependencies. ICU is 
 $ ./install.sh --with-icu --build-icu --build-boost --build-zmq --prefix=/home/me/myprefix
 ```
 
+#### Building with All Features
+
+The following builds a static `bx` with every feature: ICU (BIP-38, BIP-39 passphrases, Electrum and non-English mnemonic normalization), BIP-85, and the online commands with CurveZMQ (`cert-new`, encrypted server connections). The result is installed to `/usr/local/bx/bin/bx`.
+```sh
+$ ./install-cmake.sh --with-icu --build-icu --build-boost --build-zmq --disable-shared --prefix=/usr/local/bx
+```
+
+`--disable-shared` links all libraries statically into `bx`, so it does not depend on the libraries in the prefix at run time. The script calls `sudo` itself where the prefix requires it. It also installs bash completion into `/etc/bash_completion.d/`.
+
+#### Building Local Changes on Linux
+
+`install-cmake.sh` clones each repository from GitHub (`envinci`, `version3`), so by default it builds only pushed commits. There are three ways to build local, unpushed changes.
+
+**1. Full build from local checkouts.** `--local-repos=<path>` builds each libbitcoin repository found in `<path>` (for example `$HOME/Downloads/libbitcoin-system` and `$HOME/Downloads/libbitcoin-explorer`) instead of cloning it; the remaining repositories are cloned. Local checkouts are built out of source and are not modified.
+```sh
+$ ./install-cmake.sh --with-icu --build-icu --build-boost --build-zmq --disable-shared \
+    --prefix=/usr/local/bx --local-repos=$HOME/Downloads
+```
+
+**2. Rebuild only the changed projects** against the prefix of a previous full build. This takes minutes instead of rebuilding ICU and Boost:
+```sh
+PREFIX=/usr/local/bx     # prefix of a previous install-cmake.sh build
+SOURCES=$HOME/Downloads  # directory containing the libbitcoin-* checkouts
+BUILD=$HOME/bx-build     # out-of-source build directories
+
+export PKG_CONFIG_PATH="$PREFIX/lib/pkgconfig"
+OPTIONS=(
+    -DCMAKE_BUILD_TYPE=Release
+    -DCMAKE_PREFIX_PATH="$PREFIX"
+    -DCMAKE_INSTALL_PREFIX="$PREFIX"
+    -DBUILD_SHARED_LIBS=OFF
+    -DBOOST_ROOT="$PREFIX"
+    -DBoost_NO_SYSTEM_PATHS=ON
+    -Dpkgconfigdir="$PREFIX/lib/pkgconfig"
+    -Dwith-icu=yes)
+
+# libbitcoin-system (skip when unchanged).
+cmake -S "$SOURCES/libbitcoin-system/builds/cmake" -B "$BUILD/libbitcoin-system" \
+    "${OPTIONS[@]}" -Dwith-tests=no -Dwith-examples=no
+cmake --build "$BUILD/libbitcoin-system" --parallel "$(nproc)"
+sudo cmake --install "$BUILD/libbitcoin-system"
+
+# libbitcoin-explorer, with its offline unit tests.
+cmake -S "$SOURCES/libbitcoin-explorer/builds/cmake" -B "$BUILD/libbitcoin-explorer" \
+    "${OPTIONS[@]}" -Dwith-console=yes -Dwith-tests=yes
+cmake --build "$BUILD/libbitcoin-explorer" --parallel "$(nproc)"
+(cd "$BUILD/libbitcoin-explorer" && ctest --output-on-failure)
+sudo cmake --install "$BUILD/libbitcoin-explorer"
+```
+
+* `-Dwith-icu=yes` must match the prefix build (`--with-icu`); omit it for a prefix built without ICU.
+* `sudo` is only needed because `/usr/local/bx` is owned by root.
+* Rebuild in dependency order: system, protocol, client, network, explorer. If a change to libbitcoin-system alters types used by protocol, client or network, rebuild those too (same options).
+* Check the result, for example with `$PREFIX/bin/bx bip85-mnemonic --help`.
+
+**3. Self-contained executable without installing anything.** `build-bx.sh` builds every dependency into `build-linux/` without `sudo`, and skips completed steps when run again (see [Self-Contained Builds and Cross-Compilation](#self-contained-builds-and-cross-compilation)):
+```sh
+$ ./build-bx.sh --local-repos=$HOME/Downloads --with-tests
+$ build-linux/bx bip85-mnemonic --help
+```
+
 ### Windows
 
 Visual Studio solutions are maintained for all libbitcoin libraries. NuGet packages exist for dependencies. ICU is integrated into Windows and therefore not required as an additional dependency when using ICU features.
@@ -275,3 +339,81 @@ The secp256k1 package above is maintained using the same [Visual Studio template
 * [libbitcoin/secp256k1/version7](https://github.com/libbitcoin/secp256k1/tree/version7/builds/msvc)
 
 This change is properly accomplished by disabling the "NuGet Dependencies" in the Visual Studio properties user interface and then importing `secp256k1.import.props`, which references `secp256k1.import.xml`.
+
+### Self-Contained Builds and Cross-Compilation
+
+The [build script](https://github.com/enVinci/libbitcoin-explorer/blob/version3/build-bx.sh) `build-bx.sh` builds a self-contained `bx` on Linux, natively or cross-compiled, and can package every target for deployment. ICU, Boost, secp256k1, ZeroMQ and the libbitcoin libraries are built as static libraries into a private prefix per target (`build-<target>/prefix`), so nothing is installed into the host system and `sudo` is not required. Downloaded archives are verified with SHA-256, and completed steps are skipped when the script is run again.
+
+| Target | Result | Toolchain (Debian/Ubuntu package) |
+| --- | --- | --- |
+| `linux` (default) | `build-linux/bx` for the architecture of the build host | `g++` |
+| `linux-aarch64` | `build-linux-aarch64/bx` for 64-bit ARM Linux, e.g. Raspberry Pi Zero 2 W (64-bit Raspberry Pi OS), Khadas Edge 2, Orange Pi 3W | `g++-aarch64-linux-gnu` |
+| `windows` | `build-windows/bx.exe` for 64-bit Windows, no DLLs required | `mingw-w64` |
+| `all` | `windows`, `linux-x86_64` and `linux-aarch64` | |
+
+Linux executables link only glibc dynamically (libstdc++ and all other libraries statically), so they run on distributions with the same or a newer glibc than the build host or cross toolchain, e.g. glibc 2.35 on Ubuntu 22.04, Debian 12 or Raspberry Pi OS Bookworm and newer. The mingw-w64 compilers must use the posix thread model (`x86_64-w64-mingw32-g++-posix`), which the script selects automatically.
+
+On Debian/Ubuntu install the build tools and the toolchains of the desired targets:
+```sh
+$ sudo apt-get install g++ make cmake autoconf automake libtool pkg-config git curl bzip2 \
+    g++-aarch64-linux-gnu mingw-w64 rpm
+```
+
+Then build from the repository root, for example:
+```sh
+$ ./build-bx.sh                                  # build-linux/bx
+$ ./build-bx.sh --target=linux-aarch64           # build-linux-aarch64/bx
+$ ./build-bx.sh --target=windows                 # build-windows/bx.exe
+$ ./build-bx.sh --target=linux --local-repos=$HOME/Downloads --with-tests
+```
+
+Further options are `--without-icu`, `--with-tests` (build and run the offline unit tests), `--local-repos=<path>` (build the libbitcoin libraries found in `<path>`, e.g. `$HOME/Downloads/libbitcoin-system`, instead of cloning them), `--build-dir`, `--prefix` and `--jobs`, see `./build-bx.sh --help`.
+
+On Linux, bx reads its default configuration from `/usr/local/bx/etc/libbitcoin/bx.cfg` (override with `--config` or the `BX_CONFIG` environment variable), on Windows from `C:\ProgramData\libbitcoin\bx.cfg`.
+
+#### Deployment
+
+`--deploy` builds all targets (or those selected with `--target`) and packages the prefix of each, with bx, headers, static libraries and bash completion, into `dist/`, and writes `dist/SHA256SUMS`:
+
+| Package | Targets | Installs |
+| --- | --- | --- |
+| `bx-<version>-<os>-<arch>.tar.gz` | all | the directory `bx`, to be extracted into `/usr/local` |
+| `bx_<version>-<release>_<arch>.deb` | Linux | `/usr/local/bx`, `/usr/local/bin/bx` and its bash completion |
+| `bx-<version>-<release>.<arch>.rpm` | Linux | `/usr/local/bx`, `/usr/local/bin/bx` and its bash completion |
+
+```sh
+$ ./build-bx.sh --deploy --local-repos=$HOME/Downloads
+$ ls dist
+SHA256SUMS                     bx-3.8.0-linux-x86_64.tar.gz    bx_3.8.0-1_amd64.deb
+bx-3.8.0-1.aarch64.rpm         bx-3.8.0-windows-x86_64.tar.gz  bx_3.8.0-1_arm64.deb
+bx-3.8.0-1.x86_64.rpm          bx-3.8.0-linux-aarch64.tar.gz
+```
+
+The pkg-config and cmake files of all packages are relocated for `/usr/local/bx`. The deb and rpm packages depend only on the glibc version required by bx. Creating them requires `dpkg-deb` (package `dpkg`, preinstalled on Debian and Ubuntu) and `rpmbuild` (package `rpm`); select formats with `--formats=tar.gz,deb,rpm`. Set the package maintainer with `--maintainer="Name <email>"` or the `DEBFULLNAME` and `DEBEMAIL` environment variables.
+
+To install, for example on a Raspberry Pi (Raspberry Pi OS) or another Debian/Ubuntu system:
+```sh
+$ sha256sum --check --ignore-missing SHA256SUMS
+$ sudo apt install ./bx_3.8.0-1_arm64.deb
+$ bx help
+```
+
+On Fedora, RHEL or Rocky Linux 9 and newer: `sudo dnf install ./bx-3.8.0-1.x86_64.rpm`. On other systems extract the archive: `sudo tar -xzf bx-3.8.0-linux-aarch64.tar.gz -C /usr/local`, then run `/usr/local/bx/bin/bx`.
+
+#### Testing
+
+`--with-tests` runs the offline unit tests on Linux, and for `linux-aarch64` through [qemu](https://www.qemu.org) user emulation when `qemu-aarch64` or `qemu-aarch64-static` (package `qemu-user` or `qemu-user-static`) is installed. The aarch64 executables can also be run manually on an x86_64 host, where `-L` points qemu to the aarch64 glibc of the cross toolchain (package `libc6-arm64-cross`, installed with `g++-aarch64-linux-gnu`). The test executable is only built with `--with-tests`:
+```sh
+$ qemu-aarch64 -L /usr/aarch64-linux-gnu build-linux-aarch64/bx help
+$ qemu-aarch64 -L /usr/aarch64-linux-gnu build-linux-aarch64/libbitcoin-explorer-test
+```
+
+If binfmt_misc is set up for aarch64 (packages `qemu-user-binfmt` or `qemu-user-static`), the executables also start directly, e.g. `QEMU_LD_PREFIX=/usr/aarch64-linux-gnu build-linux-aarch64/bx help`.
+
+Windows executables can be tried on Linux with [Wine](https://www.winehq.org) (`WINEDEBUG=-all` silences its diagnostics):
+```sh
+$ WINEDEBUG=-all wine64 build-windows/bx.exe help
+$ WINEDEBUG=-all wine64 build-windows/libbitcoin-explorer-test.exe
+```
+
+The online tests (suite `network`) require the libbitcoin community servers, which are not generally reachable, and are therefore only run when selected explicitly, e.g. `libbitcoin-explorer-test --run_test=network`.

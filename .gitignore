@@ -30,3 +30,7 @@ console/bx
 /release/bx
 /release/bx.exe
 *.zpl
+/build-windows/
+/build-linux-*/
+/dist/
+/build-linux/

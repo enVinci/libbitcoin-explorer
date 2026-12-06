@@ -27,7 +27,7 @@ doc_DATA = \
     ChangeLog \
     INSTALL \
     NEWS \
-    README
+    README.md
 
 # src/libbitcoin-explorer.la => ${libdir}
 #------------------------------------------------------------------------------

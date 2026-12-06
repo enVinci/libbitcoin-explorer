@@ -18,3 +18,10 @@
  */
 #define BOOST_TEST_MODULE libbitcoin_explorer_test
 #include <boost/test/unit_test.hpp>
+
+// The online tests (test/commands, suite 'network') require reachable
+// libbitcoin community servers, so the suite is disabled unless selected
+// explicitly with --run_test=network. Decorate it here only, as a test unit
+// can be disabled once (the suite is reopened in each test file).
+BOOST_AUTO_TEST_SUITE(network, *boost::unit_test::disabled())
+BOOST_AUTO_TEST_SUITE_END()

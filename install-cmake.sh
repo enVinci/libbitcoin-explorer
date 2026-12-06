@@ -21,6 +21,10 @@
 # --build-boost            Builds Boost libraries.
 # --build-zmq              Builds ZeroMQ libraries.
 # --build-dir=<path>       Location of downloaded and intermediate files.
+# --local-repos=<path>     Build the libbitcoin repositories found in <path>
+#                            (e.g. <path>/libbitcoin-system) instead of
+#                            cloning them from GitHub. Local checkouts are
+#                            built out of source and are not modified.
 # --prefix=<absolute-path> Library install location (defaults to /usr/local).
 # --disable-shared         Disables shared library builds.
 # --disable-static         Disables static library builds.
@@ -243,6 +247,10 @@ display_help()
     display_message "  --build-boost            Builds Boost libraries."
     display_message "  --build-zmq              Build ZeroMQ libraries."
     display_message "  --build-dir=<path>       Location of downloaded and intermediate files."
+    display_message "  --local-repos=<path>     Build the libbitcoin repositories found in <path>"
+    display_message "                             (e.g. <path>/libbitcoin-system) instead of"
+    display_message "                             cloning them from GitHub. Local checkouts are"
+    display_message "                             built out of source and are not modified."
     display_message "  --prefix=<absolute-path> Library install location (defaults to /usr/local)."
     display_message "  --disable-shared         Disables shared library builds."
     display_message "  --disable-static         Disables static library builds."
@@ -277,6 +285,7 @@ parse_command_line_options()
 
             # Unique script options.
             (--build-dir=*)         BUILD_DIR="${OPTION#*=}";;
+            (--local-repos=*)       LOCAL_REPOS="${OPTION#*=}";;
 
             # Handle ndebug declarations due to disabled argument passthrough
             (--enable-ndebug)       ENABLE_NDEBUG="yes";;
@@ -407,6 +416,31 @@ remove_build_options()
 {
     # Purge custom build options so they don't break configure.
     CONFIGURE_OPTIONS=("${CONFIGURE_OPTIONS[@]/--build-*/}")
+    CONFIGURE_OPTIONS=("${CONFIGURE_OPTIONS[@]/--local-repos=*/}")
+}
+
+set_local_repos()
+{
+    if [[ $LOCAL_REPOS ]]; then
+        if [[ ! -d "$LOCAL_REPOS" ]]; then
+            display_error "The --local-repos directory does not exist: $LOCAL_REPOS"
+            display_error ""
+            exit 1
+        fi
+
+        # Absolute, as builds run from within the build directory.
+        LOCAL_REPOS=$(cd "$LOCAL_REPOS" && pwd)
+    fi
+}
+
+# Print the path of a local checkout of the cmake repository, if any.
+local_repository()
+{
+    local REPO=$1
+
+    if [[ $LOCAL_REPOS && -f "$LOCAL_REPOS/$REPO/builds/cmake/CMakeLists.txt" ]]; then
+        echo "$LOCAL_REPOS/$REPO"
+    fi
 }
 
 remove_install_options()
@@ -481,6 +515,7 @@ display_configuration()
     display_message "BUILD_BOOST           : $BUILD_BOOST"
     display_message "BOOST_ROOT            : $BOOST_ROOT"
     display_message "BUILD_DIR                      : $BUILD_DIR"
+    display_message "LOCAL_REPOS                    : $LOCAL_REPOS"
     display_message "CUMULATIVE_FILTERED_ARGS       : $CUMULATIVE_FILTERED_ARGS"
     display_message "CUMULATIVE_FILTERED_ARGS_CMAKE : $CUMULATIVE_FILTERED_ARGS_CMAKE"
     display_message "PREFIX                : $PREFIX"
@@ -660,6 +695,14 @@ create_from_github()
 
     FORK="$ACCOUNT/$REPO"
 
+    local LOCAL_SOURCE
+    LOCAL_SOURCE=$(local_repository "$REPO")
+    if [[ $LOCAL_SOURCE ]]; then
+        display_heading_message "Using local checkout $LOCAL_SOURCE"
+        pop_directory
+        return
+    fi
+
     display_heading_message "Prepairing to aquire $FORK/$BRANCH"
 
     if [[ -d "$REPO" ]]; then
@@ -731,11 +774,18 @@ cmake_project_directory()
     local TEST=$3
     shift 3
 
-    push_directory "$PROJ_NAME"
-    local PROJ_CONFIG_DIR
-    PROJ_CONFIG_DIR=$(pwd)
+    local LOCAL_SOURCE
+    LOCAL_SOURCE=$(local_repository "$PROJ_NAME")
 
-    cmake -LA $@ builds/cmake
+    if [[ $LOCAL_SOURCE ]]; then
+        # Build a local checkout out of source, leaving it unmodified.
+        mkdir -p "$PROJ_NAME"
+        push_directory "$PROJ_NAME"
+        cmake -LA $@ "$LOCAL_SOURCE/builds/cmake"
+    else
+        push_directory "$PROJ_NAME"
+        cmake -LA $@ builds/cmake
+    fi
     make_jobs "$JOBS"
 
     if [[ $TEST == true ]]; then
@@ -966,7 +1016,9 @@ build_all()
     if [[ ! ($CI == true) ]]; then
         create_from_github envinci libbitcoin-explorer version3 "yes"
         build_from_github_cmake libbitcoin-explorer "$PARALLEL" true "yes" "${BITCOIN_EXPLORER_OPTIONS[@]}" $CUMULATIVE_FILTERED_ARGS_CMAKE "$@"
-        sudo cp libbitcoin-explorer/data/bx /etc/bash_completion.d/
+        local EXPLORER_SOURCE
+        EXPLORER_SOURCE=$(local_repository libbitcoin-explorer)
+        sudo cp "${EXPLORER_SOURCE:-libbitcoin-explorer}/data/bx" /etc/bash_completion.d/
     else
         push_directory "$PRESUMED_CI_PROJECT_PATH"
         push_directory ".."
@@ -984,6 +1036,7 @@ enable_exit_on_error
 parse_command_line_options "$@"
 handle_help_line_option
 handle_custom_options
+set_local_repos
 set_operating_system
 configure_build_parallelism
 set_os_specific_compiler_settings "$@"

@@ -60,6 +60,11 @@ using namespace bc::explorer::config;
 // Libbitcoin Server (testnet), uses libbitcoin community server.
 #define BX_TESTNET_SERVER "tcp://testnet.libbitcoin.net:19091"
 
+// The 'network' test suite requires the community node and servers above,
+// which are not generally reachable (testnet.libbitcoin.net no longer
+// resolves). It is therefore disabled by default (see test/main.cpp) and
+// must be selected explicitly, e.g. --run_test=network.
+
 #define BX_DECLARE_COMMAND(extension) \
     std::stringstream output, error; \
     extension command

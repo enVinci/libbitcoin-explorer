@@ -138,6 +138,10 @@ set( bash-completiondir "no" CACHE BOOL "Install bash completion support, option
 #------------------------------------------------------------------------------
 set( pkgconfigdir "${libdir}/pkgconfig" CACHE PATH "Path to pkgconfig directory." )
 
+# Implement -Dsysconfdir and define SYSCONFDIR (bx.cfg is installed to etc).
+#------------------------------------------------------------------------------
+set( sysconfdir "${CMAKE_INSTALL_PREFIX}/etc" CACHE PATH "Directory compiled into bx for its default configuration file (libbitcoin/bx.cfg)." )
+
 # Implement -Dwith-tests and declare with-tests.
 #------------------------------------------------------------------------------
 set( with-tests "yes" CACHE BOOL "Compile with unit tests." )
@@ -145,6 +149,14 @@ set( with-tests "yes" CACHE BOOL "Compile with unit tests." )
 # Implement -Dwith-console and declare with-console.
 #------------------------------------------------------------------------------
 set( with-console "yes" CACHE BOOL "Compile console application." )
+
+# Implement -Dwith-icu and define WITH_ICU.
+#------------------------------------------------------------------------------
+set( with-icu "no" CACHE BOOL "Compile with International Components for Unicode (requires libbitcoin-system built with ICU)." )
+
+if (with-icu)
+    add_definitions( -DWITH_ICU )
+endif()
 
 # Implement -Denable-ndebug and define NDEBUG.
 #------------------------------------------------------------------------------
@@ -272,10 +284,6 @@ link_libraries(
 
 add_definitions(
     -DSYSCONFDIR=\"${sysconfdir}\" )
-
-if (with-icu)
-    add_definitions( -DWITH_ICU )
-endif()
 
 # Define ${CANONICAL_LIB_NAME} project.
 #------------------------------------------------------------------------------
@@ -467,6 +475,12 @@ if (with-console)
     target_link_libraries( bx
         ${CANONICAL_LIB_NAME} )
 
+#     mingw: enter through wmain (BC_USE_LIBBITCOIN_MAIN) for utf16 arguments.
+#------------------------------------------------------------------------------
+    if (MINGW)
+        target_link_options( bx PRIVATE "-municode" )
+    endif()
+
 endif()
 
 # Define libbitcoin-explorer-test project.
@@ -622,7 +636,7 @@ install( FILES
     "../../ChangeLog"
     "../../INSTALL"
     "../../NEWS"
-    "../../README"
+    "../../README.md"
     DESTINATION share/doc/libbitcoin-explorer )
 
 # Manage ${CANONICAL_LIB_NAME} installation.

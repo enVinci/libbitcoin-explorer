@@ -45,7 +45,7 @@ static const auto mode = std::ofstream::out | std::ofstream::app;
 // Swap Unicode input stream for binary stream in Windows builds.
 static std::istream& get_command_input(command& command, std::istream& input)
 {
-#ifdef _MSC_VER
+#ifdef _WIN32
     if (command.requires_raw_input())
     {
         bc::set_binary_stdin();
@@ -61,7 +61,7 @@ static std::istream& get_command_input(command& command, std::istream& input)
 // Swap Unicode output stream for binary stream in Windows builds.
 static std::ostream& get_command_output(command& command, std::ostream& output)
 {
-#ifdef _MSC_VER
+#ifdef _WIN32
     if (command.requires_raw_output())
     {
         bc::set_binary_stdout();
