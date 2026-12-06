@@ -3,26 +3,31 @@
 #  Copyright (c) 2014-2023 libbitcoin-explorer developers (see COPYING).
 ###############################################################################
 # Build a self-contained bx and its dependencies on Linux, natively or
-# cross-compiled for 64-bit Windows and 64-bit ARM Linux, and optionally
-# package each target for deployment. ICU, Boost, secp256k1, ZeroMQ and
-# libbitcoin-system, -protocol, -client and -network are built as static
-# libraries into a private prefix per target, then bx is built from this
-# source tree. Nothing is installed into the host system and sudo is not
-# required.
+# cross-compiled for 64-bit Windows, 64-bit ARM Linux and 64-bit ARM Android
+# (Termux), and optionally package each target for deployment. ICU, Boost,
+# secp256k1, ZeroMQ and libbitcoin-system, -protocol, -client and -network
+# are built as static libraries into a private prefix per target, then bx is
+# built from this source tree. Nothing is installed into the host system and
+# sudo is not required.
 #
 # Targets:
 # linux                    Linux for the architecture of the build host.
-# linux-aarch64            64-bit ARM Linux (e.g. Raspberry Pi Zero 2 W with
-#                            64-bit Raspberry Pi OS, Khadas Edge 2, Orange Pi
-#                            3W), cross-compiled with aarch64-linux-gnu-g++
-#                            on other hosts.
+# linux-aarch64            64-bit ARM Linux (e.g. Raspberry Pi with
+#                            64-bit Raspberry Pi OS), cross-compiled with
+#                            aarch64-linux-gnu-g++ on other hosts.
 # linux-x86_64             64-bit x86 Linux (native on x86_64 hosts only).
+# android-aarch64          64-bit ARM Android 7.0 (API 24) and newer, to run
+#                            in Termux,
+#                            cross-compiled with the Android NDK.
 # windows                  64-bit Windows, cross-compiled with mingw-w64.
-# all                      windows, linux-x86_64 and linux-aarch64.
+# all                      windows, linux-x86_64, linux-aarch64 and
+#                            android-aarch64.
 #
 # Linux executables link glibc dynamically and everything else statically,
 # so they run on distributions with the same or a newer glibc than the build
-# host or cross toolchain (e.g. glibc 2.35 of Ubuntu 22.04).
+# host or cross toolchain (e.g. glibc 2.35 of Ubuntu 22.04). Android
+# executables link only Android system libraries (libc, libm, libdl)
+# dynamically and are aligned for 16 KB memory pages.
 #
 # Script options:
 # --target=<list>          Comma-separated targets (defaults to linux, or to
@@ -33,8 +38,10 @@
 #                            extracted into /usr/local (as /usr/local/bx), and
 #                            for Linux targets also as Debian (.deb) and RPM
 #                            (.rpm) packages installing /usr/local/bx with
-#                            /usr/local/bin/bx. Write <path>/SHA256SUMS.
-#                            <path> defaults to ./dist.
+#                            /usr/local/bin/bx. Android is packaged for
+#                            Termux ($PREFIX/opt/bx with $PREFIX/bin/bx) as
+#                            .tar.gz and Termux .deb. Write
+#                            <path>/SHA256SUMS. <path> defaults to ./dist.
 # --formats=<list>         Comma-separated package formats of --deploy:
 #                            tar.gz, deb and/or rpm (defaults to all).
 # --maintainer=<identity>  Package maintainer, "Name <email>" (defaults to
@@ -46,22 +53,30 @@
 # --local-repos=<path>     Build the libbitcoin libraries found in <path>
 #                            (e.g. <path>/libbitcoin-system) instead of
 #                            cloning them from GitHub (envinci, version3).
+# --ndk=<path>             Android NDK r27 or newer for android-aarch64
+#                            (defaults to $ANDROID_NDK_HOME or
+#                            $ANDROID_NDK_ROOT, otherwise NDK r30 is
+#                            downloaded into <build-dir>).
 # --without-icu            Compile without ICU (no BIP-38/BIP-39 passphrase
 #                            normalization, smaller executable).
 # --with-tests             Also build libbitcoin-explorer-test and run its
 #                            offline tests (Linux targets, through qemu-aarch64
-#                            for linux-aarch64 when it is installed).
+#                            for linux-aarch64 when it is installed; for
+#                            android-aarch64 it is only built, run it in
+#                            Termux).
 # --jobs=<number>          Number of parallel build jobs (defaults to cores).
 # --help                   Display usage, overriding script execution.
 #
 # Requirements (Debian/Ubuntu package names):
-#   g++ make cmake autoconf automake libtool pkg-config git curl bzip2,
-#   mingw-w64 for windows, g++-aarch64-linux-gnu for linux-aarch64, dpkg
-#   (dpkg-deb) and rpm (rpmbuild) for the deb and rpm formats of --deploy, and
-#   optionally wine64 (bx.exe) and qemu-user (linux-aarch64) to run tests.
+#   g++ make cmake autoconf automake libtool pkg-config git curl bzip2 patch,
+#   mingw-w64 for windows, g++-aarch64-linux-gnu for linux-aarch64, unzip for
+#   android-aarch64 (to unpack the NDK), dpkg (dpkg-deb) and rpm (rpmbuild)
+#   for the deb and rpm formats of --deploy, and optionally wine64 (bx.exe)
+#   and qemu-user (linux-aarch64) to run tests.
 #
 # bx reads its default configuration from /usr/local/bx/etc/libbitcoin/bx.cfg
-# on Linux (override with --config or BX_CONFIG) and from
+# on Linux (override with --config or BX_CONFIG), from
+# $PREFIX/opt/bx/etc/libbitcoin/bx.cfg in Termux and from
 # C:\ProgramData\libbitcoin\bx.cfg on Windows.
 #
 # The result is <build-dir>/bx (or bx.exe). Completed steps are skipped when
@@ -75,7 +90,24 @@ GITHUB_OWNER="envinci"
 LIBBITCOIN_BRANCH="version3"
 SECP256K1_BRANCH="version7"
 DEPLOY_PREFIX="/usr/local/bx"
-ALL_TARGETS="windows,linux-x86_64,linux-aarch64"
+LINK_PREFIX="/usr/local"
+ALL_TARGETS="windows,linux-x86_64,linux-aarch64,android-aarch64"
+
+# Android 7.0, the minimum of Termux.
+ANDROID_API="24"
+TERMUX_PREFIX="/data/data/com.termux/files/usr"
+
+# NDK_VERSION="r27d"
+# NDK_ARCHIVE="android-ndk-r27d-linux.zip"
+# NDK_SHA256="601246087a682d1944e1e16dd85bc6e49560fe8b6d61255be2829178c8ed15d9"
+# NDK_URLS=(
+# "https://dl.google.com/android/repository/android-ndk-r27d-linux.zip")
+
+NDK_VERSION="r30"
+NDK_ARCHIVE="android-ndk-r30-linux.zip"
+NDK_SHA256="753611f410d002cfcd3f3dc2ef49aad532089d3180b436c060a90bf0fcb64df2"
+NDK_URLS=(
+"https://dl.google.com/android/repository/android-ndk-r30-linux.zip")
 
 ICU_ARCHIVE="icu4c-55_2-src.tgz"
 ICU_SHA256="eda2aa9f9c787748a2e2d310590720ca8bcc6252adf6b4cfb03b65bef9d66759"
@@ -211,6 +243,40 @@ local_repository()
     fi
 }
 
+# Use the given Android NDK, or download and unpack NDK_VERSION into
+# <build-dir>.
+install_ndk()
+{
+    NDK=${NDK:-${ANDROID_NDK_HOME:-${ANDROID_NDK_ROOT:-}}}
+
+    if [[ -z $NDK ]]; then
+        NDK="$BUILD_DIR/android-ndk-$NDK_VERSION"
+        if ! is_done "ndk-$NDK_VERSION"; then
+            [[ $HOST_ARCH == x86_64 ]] ||
+                fail "the Android NDK $NDK_VERSION requires an x86_64 build host, use --ndk."
+            require_tool curl
+            require_tool unzip
+            download "$NDK_ARCHIVE" "$NDK_SHA256" "${NDK_URLS[@]}"
+            message "Unpacking the Android NDK $NDK_VERSION"
+            rm -rf "$NDK"
+            unzip -q "$BUILD_DIR/downloads/$NDK_ARCHIVE" -d "$BUILD_DIR"
+            mark_done "ndk-$NDK_VERSION"
+        fi
+    fi
+
+    [[ -f "$NDK/build/cmake/android.toolchain.cmake" ]] ||
+        fail "'$NDK' is not an Android NDK, check --ndk or ANDROID_NDK_HOME."
+    NDK=$(cd "$NDK" && pwd)
+
+    # The static libraries in <build-dir> must not mix NDK versions.
+    local REVISION BUILT
+    REVISION=$(sed -n 's/^Pkg\.Revision *= *//p' "$NDK/source.properties")
+    BUILT=$(cat "$BUILD_DIR/.ndk-revision" 2> /dev/null || true)
+    [[ -z $BUILT || $BUILT == "$REVISION" ]] ||
+        fail "$BUILD_DIR was built with NDK $BUILT, delete it to build with NDK $REVISION."
+    echo "$REVISION" > "$BUILD_DIR/.ndk-revision"
+}
+
 # Configure and build a libbitcoin cmake project out of source.
 build_cmake_project()
 {
@@ -310,6 +376,17 @@ build_boost()
     message "Building Boost"
     pushd "$BUILD_DIR/src/boost_1_73_0" > /dev/null
 
+    # Backports of boostorg/numeric_conversion 50a1eae (Boost 1.81) and of
+    # the Boost.Log 1.80 strictest_lock.hpp: clang 16 and newer (e.g. of the
+    # Android NDK) reject the out of range enum values of mpl::integral_c.
+    sed -i -e 's|"boost/mpl/integral_c.hpp"|"boost/type_traits/integral_constant.hpp"|' \
+        -e 's|<boost/mpl/integral_c.hpp>|<boost/type_traits/integral_constant.hpp>|' \
+        -e 's|mpl::integral_c<|boost::integral_constant<|g' \
+        boost/numeric/conversion/detail/int_float_mixture.hpp \
+        boost/numeric/conversion/detail/sign_mixture.hpp \
+        boost/numeric/conversion/detail/udt_builtin_mixture.hpp \
+        boost/log/utility/strictest_lock.hpp
+
     local LOCALE_OPTIONS=()
     local TARGET_OPTIONS=()
 
@@ -323,7 +400,8 @@ build_boost()
             "boost.locale.iconv=off"
             "boost.locale.posix=off"
             "-sICU_PATH=$PREFIX")
-    elif [[ $TARGET_OS == windows ]]; then
+    elif [[ $TARGET_OS == windows || $TARGET_OS == android ]]; then
+        # Android provides iconv only from API 28 on.
         LOCALE_OPTIONS+=(
             "boost.locale.icu=off"
             "boost.locale.iconv=off"
@@ -339,7 +417,20 @@ build_boost()
 
     ./bootstrap.sh --with-toolset=gcc
 
-    if [[ $CROSS == yes ]]; then
+    if [[ $TARGET_OS == android ]]; then
+        printf "using clang : android : %s : <archiver>%s <ranlib>%s ;\n" \
+            "$CXX" "$AR" "$RANLIB" > user-config-cross.jam
+
+        TARGET_OPTIONS+=(
+            "--user-config=user-config-cross.jam"
+            "toolset=clang-android"
+            "address-model=64"
+            "target-os=android"
+            "threadapi=pthread"
+            "architecture=arm"
+            "binary-format=elf"
+            "abi=aapcs")
+    elif [[ $CROSS == yes ]]; then
         printf "using gcc : cross : %s : <archiver>%s <ranlib>%s <rc>%s ;\n" \
             "$CXX" "$TRIPLET-ar" "$TRIPLET-ranlib" "$TRIPLET-windres" \
             > user-config-cross.jam
@@ -438,6 +529,30 @@ build_zmq()
     download "$ZMQ_ARCHIVE" "$ZMQ_SHA256" "${ZMQ_URLS[@]}"
     extract "$ZMQ_ARCHIVE" zeromq-4.3.4
 
+    # Backport of zeromq/libzmq 438d5d8 (4.3.5): libc++ 18 and newer (e.g. of
+    # the Android NDK) require allocators to define rebind.
+    patch --quiet --directory="$BUILD_DIR/src/zeromq-4.3.4" -p1 <<'EOF'
+--- a/src/secure_allocator.hpp
++++ b/src/secure_allocator.hpp
+@@ -95,6 +95,17 @@
+ #else
+ template <typename T> struct secure_allocator_t : std::allocator<T>
+ {
++    secure_allocator_t () ZMQ_DEFAULT;
++
++    template <class U>
++    secure_allocator_t (const secure_allocator_t<U> &) ZMQ_NOEXCEPT
++    {
++    }
++
++    template <class U> struct rebind
++    {
++        typedef secure_allocator_t<U> other;
++    };
+ };
+ #endif
+ }
+EOF
     message "Building ZeroMQ"
     rm -rf "$BUILD_DIR/obj/zmq"
     mkdir -p "$BUILD_DIR/obj/zmq"
@@ -496,6 +611,14 @@ build_explorer()
 
     "$STRIP" -o "$BUILD_DIR/$BX" "$OBJECT_DIR/$BX"
 
+    # Devices with 16 KB memory pages (e.g. Android 15 and newer) require
+    # every loadable segment to be aligned to at least 16 KB.
+    if [[ $TARGET_OS == android ]] &&
+        "$OBJDUMP" -p "$BUILD_DIR/$BX" | grep ' LOAD ' |
+        grep -v 'align 2\*\*\(1[4-9]\|[2-9][0-9]\)$' > /dev/null; then
+        fail "$BX is not aligned for 16 KB pages, use NDK r27 or newer."
+    fi
+
     if [[ $WITH_TESTS == yes ]]; then
         cp "$OBJECT_DIR/$TEST" "$BUILD_DIR/"
 
@@ -504,6 +627,8 @@ build_explorer()
             (cd "$OBJECT_DIR" && ctest --output-on-failure)
         elif [[ $TARGET_OS == linux ]]; then
             message "Skipping tests, qemu-$TARGET_ARCH was not found"
+        elif [[ $TARGET_OS == android ]]; then
+            message "Skipping tests, run $BUILD_DIR/$TEST in Termux"
         fi
     fi
 }
@@ -513,24 +638,29 @@ has_format()
     [[ ",$FORMATS," == *",$1,"* ]]
 }
 
-# Debian package of the staged root (installs /usr/local/bx).
+# Debian package of the staged root (installs /usr/local/bx), or Termux package
+# for Android (installs $PREFIX/opt/bx).
 package_deb()
 {
-    local ARCH
-    case $TARGET_ARCH in
-        x86_64) ARCH="amd64" ;;
-        aarch64) ARCH="arm64" ;;
-        *) ARCH="$TARGET_ARCH" ;;
-    esac
+    local ARCH="$TARGET_ARCH"
+    local DEPENDS=""
+    if [[ $TARGET_OS == linux ]]; then
+        case $TARGET_ARCH in
+            x86_64) ARCH="amd64" ;;
+            aarch64) ARCH="arm64" ;;
+        esac
+        DEPENDS="Depends: libc6 (>= $GLIBC)"
+    fi
 
     local FILE="$DIST_DIR/bx_$VERSION-${RELEASE}_$ARCH.deb"
     local SIZE
     SIZE=$(du -sk "$ROOT" | cut -f1)
 
     message "Packaging $FILE"
+    (cd "$ROOT" && find . -type f -printf '%P\0' | sort -z | xargs -0 md5sum) \
+        > "$STAGE/md5sums"
     mkdir -p "$ROOT/DEBIAN"
-    (cd "$ROOT" && find usr -type f -print0 | sort -z | xargs -0 md5sum) \
-        > "$ROOT/DEBIAN/md5sums"
+    mv "$STAGE/md5sums" "$ROOT/DEBIAN/md5sums"
 
     cat > "$ROOT/DEBIAN/control" <<EOF
 Package: bx
@@ -538,8 +668,8 @@ Version: $VERSION-$RELEASE
 Architecture: $ARCH
 Maintainer: $MAINTAINER
 Installed-Size: $SIZE
-Depends: libc6 (>= $GLIBC)
-Section: utils
+${DEPENDS:+$DEPENDS
+}Section: utils
 Priority: optional
 Homepage: $HOMEPAGE
 Description: $SUMMARY
@@ -600,9 +730,12 @@ EOF
 
 # Package the prefix, relocated to the deployment prefix, in the requested
 # formats into <dist>, and update <dist>/SHA256SUMS:
-#   bx-<version>-<os>-<arch>.tar.gz  (all targets, extract into /usr/local)
+#   bx-<version>-<os>-<arch>.tar.gz  (all targets, extract into /usr/local,
+#   or into $PREFIX/opt of Termux)
 #   bx_<version>-<release>_<arch>.deb and bx-<version>-<release>.<arch>.rpm
 #   (Linux targets, install /usr/local/bx and /usr/local/bin/bx)
+#   bx_<version>-<release>_<arch>.deb (Android, Termux package installing
+#   $PREFIX/opt/bx and $PREFIX/bin/bx)
 package_target()
 {
     local VERSION
@@ -635,7 +768,7 @@ package_target()
 
     "$STRIP" "$BX_ROOT/bin/bx$EXE_SUFFIX"
 
-    if [[ $TARGET_OS == linux ]]; then
+    if [[ $TARGET_OS != windows ]]; then
         mkdir -p "$BX_ROOT/share/bash-completion/completions"
         cp "$SOURCE_DIR/data/bx" "$BX_ROOT/share/bash-completion/completions/bx"
     fi
@@ -647,23 +780,25 @@ package_target()
             --group=0 --numeric-owner "$(basename "$BX_ROOT")"
     fi
 
-    if [[ $TARGET_OS == linux ]] && (has_format deb || has_format rpm); then
+    if [[ $TARGET_OS != windows ]] && (has_format deb || has_format rpm); then
         # Put bx and its bash completion in the default search paths.
-        mkdir -p "$ROOT/usr/local/bin" \
-            "$ROOT/usr/local/share/bash-completion/completions"
-        ln -s "$DEPLOY_PREFIX/bin/bx" "$ROOT/usr/local/bin/bx"
+        mkdir -p "$ROOT$LINK_PREFIX/bin" \
+            "$ROOT$LINK_PREFIX/share/bash-completion/completions"
+        ln -s "$DEPLOY_PREFIX/bin/bx" "$ROOT$LINK_PREFIX/bin/bx"
         ln -s "$DEPLOY_PREFIX/share/bash-completion/completions/bx" \
-            "$ROOT/usr/local/share/bash-completion/completions/bx"
+            "$ROOT$LINK_PREFIX/share/bash-completion/completions/bx"
 
-        # The newest glibc symbol version required by bx.
-        GLIBC=$("$OBJDUMP" -T "$BX_ROOT/bin/bx" | grep -o 'GLIBC_[0-9.]*' |
-            sed 's/^GLIBC_//' | sort -uV | tail -1)
+        if [[ $TARGET_OS == linux ]]; then
+            # The newest glibc symbol version required by bx.
+            GLIBC=$("$OBJDUMP" -T "$BX_ROOT/bin/bx" | grep -o 'GLIBC_[0-9.]*' |
+                sed 's/^GLIBC_//' | sort -uV | tail -1)
+        fi
 
         if has_format deb; then
             package_deb
         fi
 
-        if has_format rpm; then
+        if [[ $TARGET_OS == linux ]] && has_format rpm; then
             package_rpm
         fi
     fi
@@ -679,6 +814,7 @@ TARGETS=""
 BUILD_DIR=""
 PREFIX=""
 LOCAL_REPOS=""
+NDK=""
 WITH_ICU="yes"
 WITH_TESTS="no"
 DEPLOY="no"
@@ -694,6 +830,7 @@ for OPTION in "$@"; do
         --build-dir=*) BUILD_DIR="${OPTION#*=}" ;;
         --prefix=*) PREFIX="${OPTION#*=}" ;;
         --local-repos=*) LOCAL_REPOS="${OPTION#*=}" ;;
+        --ndk=*) NDK="${OPTION#*=}" ;;
         --without-icu) WITH_ICU="no" ;;
         --with-tests) WITH_TESTS="yes" ;;
         --deploy) DEPLOY="yes" ;;
@@ -720,16 +857,14 @@ if [[ $DEPLOY == yes ]]; then
             fail "unknown package format '$FORMAT', use tar.gz, deb or rpm."
     done
 
-    # Fail before building when a Linux package cannot be created.
-    if [[ $TARGETS == *linux* ]]; then
-        if has_format deb; then
-            command -v dpkg-deb > /dev/null ||
-                fail "dpkg-deb is required for deb packages (package dpkg), or use --formats."
-        fi
-        if has_format rpm; then
-            command -v rpmbuild > /dev/null ||
-                fail "rpmbuild is required for rpm packages (package rpm), or use --formats."
-        fi
+    # Fail before building when a Linux or Termux package cannot be created.
+    if [[ ($TARGETS == *linux* || $TARGETS == *android*) ]] && has_format deb; then
+        command -v dpkg-deb > /dev/null ||
+            fail "dpkg-deb is required for deb packages (package dpkg), or use --formats."
+    fi
+    if [[ $TARGETS == *linux* ]] && has_format rpm; then
+        command -v rpmbuild > /dev/null ||
+            fail "rpmbuild is required for rpm packages (package rpm), or use --formats."
     fi
 fi
 
@@ -776,6 +911,13 @@ case $TARGET in
         TARGET_OS="linux"
         TARGET_ARCH="aarch64"
         ;;
+    android|android-aarch64)
+        TARGET="android-aarch64"
+        TARGET_OS="android"
+        TARGET_ARCH="aarch64"
+        DEPLOY_PREFIX="$TERMUX_PREFIX/opt/bx"
+        LINK_PREFIX="$TERMUX_PREFIX"
+        ;;
     *)
         usage >&2
         fail "unknown or unsupported target '$TARGET' on a $HOST_ARCH host."
@@ -783,6 +925,13 @@ case $TARGET in
 esac
 
 [[ $(uname -s) == Linux ]] || fail "bx must be built on Linux."
+
+BUILD_DIR=${BUILD_DIR:-build-$TARGET}
+mkdir -p "$BUILD_DIR"
+BUILD_DIR=$(cd "$BUILD_DIR" && pwd)
+PREFIX=${PREFIX:-$BUILD_DIR/prefix}
+mkdir -p "$PREFIX"
+PREFIX=$(cd "$PREFIX" && pwd)
 
 EXE_SUFFIX=""
 EMULATOR=""
@@ -806,6 +955,21 @@ elif [[ $TARGET == linux ]]; then
     CXX=$(command -v g++ || true)
     # Static libstdc++/libgcc, glibc stays dynamic (getaddrinfo needs NSS).
     CMAKE_TARGET_OPTIONS=("-DCMAKE_EXE_LINKER_FLAGS=-static-libstdc++ -static-libgcc")
+elif [[ $TARGET_OS == android ]]; then
+    CROSS="yes"
+    TRIPLET="$TARGET_ARCH-linux-android"
+    install_ndk
+    NDK_BIN=$(echo "$NDK"/toolchains/llvm/prebuilt/linux-*/bin)
+    CC="$NDK_BIN/$TRIPLET$ANDROID_API-clang"
+    CXX="$NDK_BIN/$TRIPLET$ANDROID_API-clang++"
+    [[ -x $CC && -x $CXX ]] || fail "Android NDK compilers ($CC) not found."
+    # The NDK provides only the LLVM binary utilities.
+    export AR="$NDK_BIN/llvm-ar"
+    export RANLIB="$NDK_BIN/llvm-ranlib"
+    CMAKE_TARGET_OPTIONS=(
+        "-DCMAKE_TOOLCHAIN_FILE=$SOURCE_DIR/builds/cmake/toolchain-$TRIPLET.cmake"
+        "-DANDROID_NDK=$NDK"
+        "-DANDROID_PLATFORM=android-$ANDROID_API")
 else
     CROSS="yes"
     TRIPLET="$TARGET_ARCH-linux-gnu"
@@ -818,7 +982,12 @@ else
         "-DCMAKE_TOOLCHAIN_FILE=$SOURCE_DIR/builds/cmake/toolchain-$TRIPLET.cmake")
 fi
 
-if [[ $CROSS == yes ]]; then
+if [[ $TARGET_OS == android ]]; then
+    HOST_OPTIONS=("--host=$TRIPLET")
+    NM="$NDK_BIN/llvm-nm"
+    OBJDUMP="$NDK_BIN/llvm-objdump"
+    STRIP="$NDK_BIN/llvm-strip"
+elif [[ $CROSS == yes ]]; then
     HOST_OPTIONS=("--host=$TRIPLET")
     NM="$TRIPLET-nm"
     OBJDUMP="$TRIPLET-objdump"
@@ -829,18 +998,10 @@ else
     STRIP="strip"
 fi
 
-BUILD_DIR=${BUILD_DIR:-build-$TARGET}
-
 for TOOL in gcc g++ make cmake autoreconf libtoolize pkg-config git curl \
-    tar bzip2 sha256sum "$NM" "$OBJDUMP" "$STRIP"; do
+    tar bzip2 patch sha256sum "$NM" "$OBJDUMP" "$STRIP"; do
     require_tool "$TOOL"
 done
-
-mkdir -p "$BUILD_DIR"
-BUILD_DIR=$(cd "$BUILD_DIR" && pwd)
-PREFIX=${PREFIX:-$BUILD_DIR/prefix}
-mkdir -p "$PREFIX"
-PREFIX=$(cd "$PREFIX" && pwd)
 
 if [[ -n $LOCAL_REPOS ]]; then
     [[ -d $LOCAL_REPOS ]] || fail "the --local-repos directory '$LOCAL_REPOS' does not exist."
@@ -861,6 +1022,9 @@ echo "source        : $SOURCE_DIR"
 echo "build-dir     : $BUILD_DIR"
 echo "prefix        : $PREFIX"
 echo "compilers     : $CC, $CXX"
+if [[ $TARGET_OS == android ]]; then
+    echo "android       : API $ANDROID_API, NDK $NDK"
+fi
 echo "local-repos   : ${LOCAL_REPOS:-none (clone github.com/$GITHUB_OWNER/*, $LIBBITCOIN_BRANCH)}"
 echo "with-icu      : $WITH_ICU"
 echo "with-tests    : $WITH_TESTS${EMULATOR:+ (through $EMULATOR)}"
@@ -889,6 +1053,13 @@ for REPOSITORY in libbitcoin-system libbitcoin-protocol libbitcoin-client \
     if [[ -z $PROJECT_SOURCE ]]; then
         clone "$REPOSITORY" "$LIBBITCOIN_BRANCH"
         PROJECT_SOURCE="$BUILD_DIR/src/$REPOSITORY"
+
+        if [[ $REPOSITORY == libbitcoin-client ]]; then
+            # A chrono count (long long on Android) and int64_t (long) are
+            # different types, std::min requires the type explicitly.
+            sed -i 's/std::min(count, maximum)/std::min<int64_t>(count, maximum)/' \
+                "$PROJECT_SOURCE/src/dealer.cpp"
+        fi
     fi
 
     build_libbitcoin "$REPOSITORY" "$PROJECT_SOURCE" "${LIBBITCOIN_OPTIONS[@]}"

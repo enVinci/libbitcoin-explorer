@@ -32,5 +32,6 @@ console/bx
 *.zpl
 /build-windows/
 /build-linux-*/
+/build-android-*/
 /dist/
 /build-linux/

@@ -342,34 +342,36 @@ This change is properly accomplished by disabling the "NuGet Dependencies" in th
 
 ### Self-Contained Builds and Cross-Compilation
 
-The [build script](https://github.com/enVinci/libbitcoin-explorer/blob/version3/build-bx.sh) `build-bx.sh` builds a self-contained `bx` on Linux, natively or cross-compiled, and can package every target for deployment. ICU, Boost, secp256k1, ZeroMQ and the libbitcoin libraries are built as static libraries into a private prefix per target (`build-<target>/prefix`), so nothing is installed into the host system and `sudo` is not required. Downloaded archives are verified with SHA-256, and completed steps are skipped when the script is run again.
+The [build script](https://github.com/enVinci/libbitcoin-explorer/blob/version3/build-bx.sh) `build-bx.sh` builds a self-contained `bx` on Linux, natively or cross-compiled for Windows, 64-bit ARM Linux and Android ([Termux](https://termux.dev)), and can package every target for deployment. ICU, Boost, secp256k1, ZeroMQ and the libbitcoin libraries are built as static libraries into a private prefix per target (`build-<target>/prefix`), so nothing is installed into the host system and `sudo` is not required. Downloaded archives are verified with SHA-256, and completed steps are skipped when the script is run again.
 
 | Target | Result | Toolchain (Debian/Ubuntu package) |
 | --- | --- | --- |
 | `linux` (default) | `build-linux/bx` for the architecture of the build host | `g++` |
-| `linux-aarch64` | `build-linux-aarch64/bx` for 64-bit ARM Linux, e.g. Raspberry Pi Zero 2 W (64-bit Raspberry Pi OS), Khadas Edge 2, Orange Pi 3W | `g++-aarch64-linux-gnu` |
+| `linux-aarch64` | `build-linux-aarch64/bx` for 64-bit ARM Linux, e.g. Raspberry Pi (64-bit Raspberry Pi OS) | `g++-aarch64-linux-gnu` |
+| `android-aarch64` | `build-android-aarch64/bx` for 64-bit ARM Android 7.0 (API 24) and newer, to run in Termux | [Android NDK](https://developer.android.com/ndk) r30, downloaded automatically (`unzip`) |
 | `windows` | `build-windows/bx.exe` for 64-bit Windows, no DLLs required | `mingw-w64` |
-| `all` | `windows`, `linux-x86_64` and `linux-aarch64` | |
+| `all` | `windows`, `linux-x86_64`, `linux-aarch64` and `android-aarch64` | |
 
-Linux executables link only glibc dynamically (libstdc++ and all other libraries statically), so they run on distributions with the same or a newer glibc than the build host or cross toolchain, e.g. glibc 2.35 on Ubuntu 22.04, Debian 12 or Raspberry Pi OS Bookworm and newer. The mingw-w64 compilers must use the posix thread model (`x86_64-w64-mingw32-g++-posix`), which the script selects automatically.
+Linux executables link only glibc dynamically (libstdc++ and all other libraries statically), so they run on distributions with the same or a newer glibc than the build host or cross toolchain, e.g. glibc 2.35 on Ubuntu 22.04, Debian 12 or Raspberry Pi OS Bookworm and newer. Android executables link only the Android system libraries (`libc`, `libm`, `libdl`) dynamically and are aligned for 16 KB memory pages (required by Android 15 and newer devices). The mingw-w64 compilers must use the posix thread model (`x86_64-w64-mingw32-g++-posix`), which the script selects automatically.
 
 On Debian/Ubuntu install the build tools and the toolchains of the desired targets:
 ```sh
-$ sudo apt-get install g++ make cmake autoconf automake libtool pkg-config git curl bzip2 \
-    g++-aarch64-linux-gnu mingw-w64 rpm
+$ sudo apt-get install g++ make cmake autoconf automake libtool pkg-config git curl bzip2 patch \
+    unzip g++-aarch64-linux-gnu mingw-w64 rpm
 ```
 
 Then build from the repository root, for example:
 ```sh
 $ ./build-bx.sh                                  # build-linux/bx
 $ ./build-bx.sh --target=linux-aarch64           # build-linux-aarch64/bx
+$ ./build-bx.sh --target=android-aarch64         # build-android-aarch64/bx
 $ ./build-bx.sh --target=windows                 # build-windows/bx.exe
 $ ./build-bx.sh --target=linux --local-repos=$HOME/Downloads --with-tests
 ```
 
-Further options are `--without-icu`, `--with-tests` (build and run the offline unit tests), `--local-repos=<path>` (build the libbitcoin libraries found in `<path>`, e.g. `$HOME/Downloads/libbitcoin-system`, instead of cloning them), `--build-dir`, `--prefix` and `--jobs`, see `./build-bx.sh --help`.
+Further options are `--without-icu`, `--with-tests` (build and run the offline unit tests), `--local-repos=<path>` (build the libbitcoin libraries found in `<path>`, e.g. `$HOME/Downloads/libbitcoin-system`, instead of cloning them), `--ndk=<path>` (use an installed Android NDK r27 or newer instead of downloading r30 into the build directory, also taken from `ANDROID_NDK_HOME`), `--build-dir`, `--prefix` and `--jobs`, see `./build-bx.sh --help`. The Android NDK is available for x86_64 build hosts only.
 
-On Linux, bx reads its default configuration from `/usr/local/bx/etc/libbitcoin/bx.cfg` (override with `--config` or the `BX_CONFIG` environment variable), on Windows from `C:\ProgramData\libbitcoin\bx.cfg`.
+On Linux, bx reads its default configuration from `/usr/local/bx/etc/libbitcoin/bx.cfg` (override with `--config` or the `BX_CONFIG` environment variable), in Termux from `$PREFIX/opt/bx/etc/libbitcoin/bx.cfg`, on Windows from `C:\ProgramData\libbitcoin\bx.cfg`.
 
 #### Deployment
 
@@ -377,19 +379,29 @@ On Linux, bx reads its default configuration from `/usr/local/bx/etc/libbitcoin/
 
 | Package | Targets | Installs |
 | --- | --- | --- |
-| `bx-<version>-<os>-<arch>.tar.gz` | all | the directory `bx`, to be extracted into `/usr/local` |
+| `bx-<version>-<os>-<arch>.tar.gz` | all | the directory `bx`, to be extracted into `/usr/local` (Termux: `$PREFIX/opt`) |
 | `bx_<version>-<release>_<arch>.deb` | Linux | `/usr/local/bx`, `/usr/local/bin/bx` and its bash completion |
 | `bx-<version>-<release>.<arch>.rpm` | Linux | `/usr/local/bx`, `/usr/local/bin/bx` and its bash completion |
+| `bx_<version>-<release>_aarch64.deb` | Android | Termux package of `$PREFIX/opt/bx`, `$PREFIX/bin/bx` and its bash completion |
 
 ```sh
 $ ./build-bx.sh --deploy --local-repos=$HOME/Downloads
 $ ls dist
-SHA256SUMS                     bx-3.8.0-linux-x86_64.tar.gz    bx_3.8.0-1_amd64.deb
-bx-3.8.0-1.aarch64.rpm         bx-3.8.0-windows-x86_64.tar.gz  bx_3.8.0-1_arm64.deb
-bx-3.8.0-1.x86_64.rpm          bx-3.8.0-linux-aarch64.tar.gz
+bx_3.8.0-1_aarch64.deb  bx_3.8.0-1_arm64.deb             bx-3.8.0-linux-aarch64.tar.gz   SHA256SUMS
+bx-3.8.0-1.aarch64.rpm  bx-3.8.0-1.x86_64.rpm            bx-3.8.0-linux-x86_64.tar.gz
+bx_3.8.0-1_amd64.deb    bx-3.8.0-android-aarch64.tar.gz  bx-3.8.0-windows-x86_64.tar.gz
 ```
 
-The pkg-config and cmake files of all packages are relocated for `/usr/local/bx`. The deb and rpm packages depend only on the glibc version required by bx. Creating them requires `dpkg-deb` (package `dpkg`, preinstalled on Debian and Ubuntu) and `rpmbuild` (package `rpm`); select formats with `--formats=tar.gz,deb,rpm`. Set the package maintainer with `--maintainer="Name <email>"` or the `DEBFULLNAME` and `DEBEMAIL` environment variables.
+Debian and Ubuntu name the architectures `amd64` (x86_64) and `arm64` (aarch64), rpm and Termux `x86_64` and `aarch64`, so the packages of each target are:
+
+| Target | `.deb` (Debian, Ubuntu, Raspberry Pi OS) | `.rpm` (Fedora, RHEL, Rocky) | `.tar.gz` |
+| --- | --- | --- | --- |
+| `linux-x86_64` | `bx_3.8.0-1_amd64.deb` | `bx-3.8.0-1.x86_64.rpm` | `bx-3.8.0-linux-x86_64.tar.gz` |
+| `linux-aarch64` | `bx_3.8.0-1_arm64.deb` | `bx-3.8.0-1.aarch64.rpm` | `bx-3.8.0-linux-aarch64.tar.gz` |
+| `android-aarch64` | `bx_3.8.0-1_aarch64.deb` (Termux only) | | `bx-3.8.0-android-aarch64.tar.gz` |
+| `windows` | | | `bx-3.8.0-windows-x86_64.tar.gz` |
+
+The pkg-config and cmake files of all packages are relocated for `/usr/local/bx` (Termux: `$PREFIX/opt/bx`, i.e. `/data/data/com.termux/files/usr/opt/bx`). The deb and rpm packages depend only on the glibc version required by bx, the Termux package has no dependencies. Creating them requires `dpkg-deb` (package `dpkg`, preinstalled on Debian and Ubuntu) and `rpmbuild` (package `rpm`); select formats with `--formats=tar.gz,deb,rpm`. Set the package maintainer with `--maintainer="Name <email>"` or the `DEBFULLNAME` and `DEBEMAIL` environment variables.
 
 To install, for example on a Raspberry Pi (Raspberry Pi OS) or another Debian/Ubuntu system:
 ```sh
@@ -399,6 +411,15 @@ $ bx help
 ```
 
 On Fedora, RHEL or Rocky Linux 9 and newer: `sudo dnf install ./bx-3.8.0-1.x86_64.rpm`. On other systems extract the archive: `sudo tar -xzf bx-3.8.0-linux-aarch64.tar.gz -C /usr/local`, then run `/usr/local/bx/bin/bx`.
+
+On Android, install [Termux](https://termux.dev) from F-Droid or GitHub, copy `bx_3.8.0-1_aarch64.deb` to the phone (e.g. into `Download`, made accessible in Termux by `termux-setup-storage`) and install it in Termux, without root:
+```sh
+$ cp ~/storage/downloads/bx_3.8.0-1_aarch64.deb ~
+$ apt install ./bx_3.8.0-1_aarch64.deb
+$ bx help
+```
+
+Alternatively extract the archive with `tar -xzf bx-3.8.0-android-aarch64.tar.gz -C $PREFIX/opt` and run `$PREFIX/opt/bx/bin/bx`. Remove the package with `apt remove bx`.
 
 #### Testing
 
@@ -414,6 +435,14 @@ Windows executables can be tried on Linux with [Wine](https://www.winehq.org) (`
 ```sh
 $ WINEDEBUG=-all wine64 build-windows/bx.exe help
 $ WINEDEBUG=-all wine64 build-windows/libbitcoin-explorer-test.exe
+```
+
+For `android-aarch64`, `--with-tests` builds `build-android-aarch64/libbitcoin-explorer-test` but does not run it. Android executables need the Android C library and dynamic linker (`/system/bin/linker64`), which neither the build host nor the NDK provides, so qemu alone cannot run them. Run the tests on the phone: copy `libbitcoin-explorer-test` into the Termux home directory (files on the shared storage cannot be executed), then run `chmod +x libbitcoin-explorer-test && ./libbitcoin-explorer-test` in Termux. On an x86_64 host they also run in the [Termux Docker image](https://github.com/termux/termux-docker), which contains the Android runtime, through qemu user emulation when binfmt_misc runs aarch64 executables in containers (package `qemu-user-static`):
+```sh
+$ docker run --rm --platform linux/arm64 -v $PWD/build-android-aarch64:/mnt:ro \
+    termux/termux-docker:aarch64 /mnt/bx help
+$ docker run --rm --platform linux/arm64 -v $PWD/build-android-aarch64:/mnt:ro \
+    termux/termux-docker:aarch64 /mnt/libbitcoin-explorer-test
 ```
 
 The online tests (suite `network`) require the libbitcoin community servers, which are not generally reachable, and are therefore only run when selected explicitly, e.g. `libbitcoin-explorer-test --run_test=network`.
